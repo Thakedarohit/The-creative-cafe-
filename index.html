@@ -116,7 +116,6 @@ onSnapshot(collection(db,"menuItems"),snapshot=>{
     const uniquePhotos=[...new Set([customPhoto,...categoryDefaults].filter(Boolean))].slice(0,4);
     const gallery=document.createElement("div");
     gallery.className="hero-gallery";
-    const uniquePhotos=[...new Set([...photos,...defaults])].slice(0,4);
     uniquePhotos.forEach((url,i)=>{
       const img=document.createElement("img");
       img.src=url;
