@@ -35,7 +35,7 @@ header p{color:#d9c69c;margin-bottom:0}
 #categoryNav a:active,#categoryNav a:focus{background:#c9a45d;color:#111}
 main{padding:12px;max-width:820px}
 .menu-section{margin:22px 0 30px;scroll-margin-top:74px}
-.category-hero{height:150px;border-radius:15px;overflow:hidden;position:relative;background:linear-gradient(120deg,#392b17,#100e0a 65%,#705021);border:1px solid #9b793c;margin-bottom:14px}
+.category-hero{height:150px;border-radius:15px;overflow:hidden;position:relative;background-image:url("/category-sprite.jpg");background-size:400% 300%;background-repeat:no-repeat;border:1px solid #9b793c;margin-bottom:14px}
 .category-hero h2{position:absolute;left:16px;bottom:8px;margin:0;color:#fff;text-shadow:0 2px 8px #000;border:0;font-size:23px}
 .item{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:13px;padding:12px 4px;border-bottom:1px solid #30291e}
 .item-photo{width:104px;height:104px;object-fit:cover;border-radius:12px;background:linear-gradient(135deg,#302515,#111);border:1px solid #5c4828}
@@ -95,6 +95,10 @@ onSnapshot(collection(db,"menuItems"),snapshot=>{
     section.id="category-"+index;
     const hero=document.createElement("div");
     hero.className="category-hero";
+    const categoryLower=category.toLowerCase();
+    const categoryPhotoMap=[[/hot\\s*coffee/,0],[/cold\\s*coffee/,1],[/iced\\s*coffee/,2],[/instant\\s*coffee/,3],[/affogato/,4],[/milkshake/,5],[/hot\\s*chocolate/,6],[/brownie|dessert/,7],[/mojito|mocktail/,8],[/croissant|bakery/,9],[/matcha/,10]];
+    const photoMatch=categoryPhotoMap.find(([pattern])=>pattern.test(categoryLower));
+    if(photoMatch){const photoIndex=photoMatch[1];const x=(photoIndex%4)*100/3;const y=Math.floor(photoIndex/4)*100/2;hero.style.backgroundPosition=x+"% "+y+"%";}
     const heading=document.createElement("h2");
     heading.textContent=category;
     hero.append(heading);
