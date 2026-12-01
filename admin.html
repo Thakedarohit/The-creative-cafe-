@@ -216,11 +216,11 @@ async function receiptContent(orderId, data) {
   // Render the complete receipt as a PNG so Gujarati glyphs are shaped by
   // Android's browser fonts instead of the printer's limited ESC/POS codepage.
   const canvas = document.createElement("canvas");
-  const width = 576; // 80 mm at typical 203 dpi
-  const pad = 28;
-  const lineHeight = 38;
-  const font = '26px "Noto Sans Gujarati", "Nirmala UI", sans-serif';
-  const boldFont = 'bold 28px "Noto Sans Gujarati", "Nirmala UI", sans-serif';
+  const width = 384; // 58 mm paper: about 48 mm printable width at 203 dpi
+  const pad = 18;
+  const lineHeight = 30;
+  const font = '20px "Noto Sans Gujarati", "Nirmala UI", sans-serif';
+  const boldFont = 'bold 22px "Noto Sans Gujarati", "Nirmala UI", sans-serif';
   const ctx = canvas.getContext("2d");
   const rows = [];
   const wrap = (value, maxWidth, useBold=false) => {
@@ -320,7 +320,7 @@ async function printPendingOrder(orderDoc) {
     const response = await fetch("http://localhost:9100/print", {
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({cut:true, paperWidth:80, content:await receiptContent(orderDoc.id, orderDoc.data())})
+      body:JSON.stringify({cut:true, paperWidth:58, content:await receiptContent(orderDoc.id, orderDoc.data())})
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.status !== "printed") {
