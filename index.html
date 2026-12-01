@@ -97,6 +97,26 @@ onSnapshot(collection(db,"menuItems"),snapshot=>{
     hero.className="category-hero";
     const heading=document.createElement("h2");
     heading.textContent=category;
+    const categoryPhotoMap=[
+      {keys:["hot coffee","hot-coffee"],file:"hot-coffee.jpg"},
+      {keys:["iced coffee","ice coffee"],file:"iced-coffee.jpg"},
+      {keys:["cold coffee"],file:"cold-coffee.jpg"},
+      {keys:["instant coffee","gujarati style"],file:"instant-coffee-gujarati-style.jpg"},
+      {keys:["affogato"],file:"affogato.jpg"},
+      {keys:["milkshake","milk shake"],file:"milkshake.jpg"},
+      {keys:["hot chocolate","hot-chocolate"],file:"hot-chocolate.jpg"},
+      {keys:["brownie"],file:"brownie-piece.jpg"},
+      {keys:["mojito"],file:"mojito.jpg"},
+      {keys:["croissant"],file:"croissant.jpg"},
+      {keys:["matcha"],file:"matcha.jpg"}
+    ];
+    const normalizedCategory=category.toLowerCase().replace(/[^a-z]/g,"");
+    const categoryPhoto=categoryPhotoMap.find(entry=>entry.keys.some(key=>normalizedCategory.includes(key.replace(/[^a-z]/g,""))));
+    if(categoryPhoto){
+      hero.style.backgroundImage="linear-gradient(90deg,rgba(0,0,0,.12),rgba(0,0,0,.68)),url('/"+categoryPhoto.file+"')";
+      hero.style.backgroundSize="cover";
+      hero.style.backgroundPosition="center";
+    }
     hero.append(heading);
     section.append(hero);
     groups[category].forEach(p=>{
