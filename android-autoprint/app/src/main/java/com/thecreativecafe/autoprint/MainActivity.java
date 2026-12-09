@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.widget.*;
+import com.google.firebase.auth.FirebaseAuth;
 import java.util.ArrayList;
 import java.util.Set;
 
@@ -20,6 +21,8 @@ public class MainActivity extends Activity {
     private TextView status;
     private ArrayList<BluetoothDevice> paired = new ArrayList<>();
     private BluetoothAdapter adapter;
+    private FirebaseAuth auth;
+    private EditText emailInput, passwordInput;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -40,6 +43,22 @@ public class MainActivity extends Activity {
         info.setTextColor(0xFFFFFFFF);
         info.setTextSize(16);
         root.addView(info);
+
+        auth = FirebaseAuth.getInstance();
+        emailInput = new EditText(this);
+        emailInput.setSingleLine(true);
+        emailInput.setHint("Admin email");
+        emailInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        root.addView(emailInput, new LinearLayout.LayoutParams(-1, 56));
+        passwordInput = new EditText(this);
+        passwordInput.setSingleLine(true);
+        passwordInput.setHint("Admin password");
+        passwordInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        root.addView(passwordInput, new LinearLayout.LayoutParams(-1, 56));
+        Button login = new Button(this);
+        login.setText("Admin Login કરો");
+        root.addView(login);
+        login.setOnClickListener(v -> signInAdmin());
 
         devices = new Spinner(this);
         root.addView(devices, new LinearLayout.LayoutParams(-1, 60));
@@ -74,6 +93,22 @@ public class MainActivity extends Activity {
         adapter = BluetoothAdapter.getDefaultAdapter();
         requestNeededPermissions();
         loadDevices();
+    }
+
+    private void signInAdmin() {
+        String email = emailInput.getText().toString().trim();
+        String password = passwordInput.getText().toString();
+        if (email.isEmpty() || password.isEmpty()) {
+            status.setText("Admin email અને password દાખલ કરો.");
+            return;
+        }
+        status.setText("Firebase Admin login થઈ રહ્યું છે...");
+        auth.signInWithEmailAndPassword(email, password)
+            .addOnSuccessListener(result -> {
+                passwordInput.setText("");
+                status.setText("Admin login સફળ. હવે Auto Print ચાલુ કરી શકો છો.");
+            })
+            .addOnFailureListener(error -> status.setText("Login નિષ્ફળ: " + error.getMessage()));
     }
 
     private void requestNeededPermissions() {
@@ -116,6 +151,9 @@ public class MainActivity extends Activity {
     }
 
     private void startPrinting() {
+        if (auth.getCurrentUser() == null) {
+            status.setText("પહેલાં Admin email અને passwordથી Login કરો."); return;
+        }
         String address = getSharedPreferences("cafe_print", MODE_PRIVATE).getString("printer_address", null);
         if (address == null) { status.setText("પહેલાં Bluetooth પ્રિન્ટર પસંદ કરો."); return; }
         if (Build.VERSION.SDK_INT >= 31 && !canConnect()) { requestNeededPermissions(); return; }
