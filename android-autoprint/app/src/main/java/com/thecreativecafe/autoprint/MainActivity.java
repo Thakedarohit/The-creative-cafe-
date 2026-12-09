@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         dashboard.addView(text("Owner Dashboard", 22, gold, true));
         TextView user=text("Login: "+auth.getCurrentUser().getEmail(),13,muted,false); dashboard.addView(user);
         Button logout=button("Logout"); dashboard.addView(logout);
-        logout.setOnClickListener(v -> auth.signOut());
+        logout.setOnClickListener(v -> auth.signOut().addOnSuccessListener(r -> showLogin()));
 
         dashboard.addView(text("BLUETOOTH PRINTER",17,gold,true));
         printerStatus=text("Printer પસંદ કરો અને સેવ કરો.",14,white,false); dashboard.addView(printerStatus);
