@@ -167,7 +167,6 @@ public class MainActivity extends Activity {
         item.put("Available",true);
         menuStatus.setText("સેવ થઈ રહ્યું છે…");
         CollectionReference ref=db.collection("menuItems");
-        Task<Void> task;
         if(editingMenuId==null) {
             ref.add(item).addOnSuccessListener(doc -> {
                 clearMenuForm(menuStatus); menuStatus.setText("નવી વસ્તુ મેનૂમાં ઉમેરાઈ ગઈ.");
