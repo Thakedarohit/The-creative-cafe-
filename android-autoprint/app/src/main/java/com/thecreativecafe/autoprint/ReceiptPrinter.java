@@ -41,7 +41,9 @@ public class ReceiptPrinter {
         y = line(c,p,y,width);
         p.setTextSize(19);
         p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-        y = left(c,p,"TOKEN: "+id.substring(0, Math.min(8,id.length())).toUpperCase(),y+24);
+        Object tokenValue = order.get("tokenNumber");
+        String tokenText = tokenValue == null ? id.substring(0, Math.min(8,id.length())).toUpperCase() : String.valueOf(tokenValue);
+        y = left(c,p,"TOKEN: "+tokenText,y+24);
         p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
         y = left(c,p,"Name: "+safe(order.get("customerName")),y+28);
         y = left(c,p,"Mobile: "+safe(order.get("mobile")),y+27);
