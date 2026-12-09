@@ -385,21 +385,27 @@ async function startAutoPrint() {
 $("startAutoPrintBtn").addEventListener("click", startAutoPrint);
 
 async function resumeAutoPrintIfPermissionGranted() {
-  // Do not probe localhost on page load while permission is still prompt.
-  // Once the cashier has granted it from the button, auto-resume on later visits.
+  // Auto-resume whenever the Admin page is revisited or returns to foreground.
   try {
     const permission = await navigator.permissions.query({name:"local-network-access"});
     if (permission.state === "granted") {
       startAutoPrint();
     } else if (permission.state === "denied") {
-      $("printStatus").textContent = "Chrome પર Cleanter કનેક્શનની પરવાનગી બંધ છે. સાઇટના નામની બાજુનું ⓘ → Permissions → Apps on device → Allow અથવા Reset permissions કરો; પછી ઓટો પ્રિન્ટ ચાલુ કરો.";
+      $("printStatus").textContent = "Chrome પર Cleanter કનેક્શનની પરવાનગી બંધ છે. સાઇટના નામની બાજુનું ⓘ → Permissions → Apps on device → Allow કરો; પછી એકવાર ઓટો પ્રિન્ટ ચાલુ કરો.";
     } else {
-      $("printStatus").textContent = "ઓટો પ્રિન્ટ ચાલુ કરવા માટે નીચેનું બટન એકવાર દબાવો. Chrome પરવાનગી પૂછે તો Allow પસંદ કરો.";
+      $("printStatus").textContent = "પહેલી વાર Auto Print ચાલુ કરવા માટે બટન એકવાર દબાવો અને Chrome માં Allow પસંદ કરો. ત્યાર પછી આપમેળે ચાલુ થશે.";
     }
   } catch (_) {
-    $("printStatus").textContent = "ઓટો પ્રિન્ટ ચાલુ કરવા માટે નીચેનું બટન દબાવો. Chrome પરવાનગી પૂછે તો Allow પસંદ કરો.";
+    $("printStatus").textContent = "પહેલી વાર Auto Print ચાલુ કરવા માટે બટન એકવાર દબાવો અને Chrome માં Allow પસંદ કરો. ત્યાર પછી આપમેળે ચાલુ થશે.";
   }
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && auth.currentUser && !autoPrintStarted) resumeAutoPrintIfPermissionGranted();
+});
+window.addEventListener("focus", () => {
+  if (auth.currentUser && !autoPrintStarted) resumeAutoPrintIfPermissionGranted();
+});
 
 onAuthStateChanged(auth, user => {
   ordersCard.classList.toggle("hidden", !user);
