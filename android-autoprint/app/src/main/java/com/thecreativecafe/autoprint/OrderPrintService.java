@@ -16,9 +16,19 @@ public class OrderPrintService extends Service {
     private ListenerRegistration listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Map<String, Map<String,Object>> pending = new ConcurrentHashMap<>();
-    private final Set<String> printing = ConcurrentHashMap.newKeySet();
+    private final Object queueLock = new Object();
+    private final TreeMap<Integer, PrintTask> pending = new TreeMap<>();
+    private boolean processing = false;
     private Runnable retry;
+
+    private static class PrintTask {
+        final String id;
+        final Map<String,Object> data;
+        PrintTask(String id, Map<String,Object> data) {
+            this.id = id;
+            this.data = new HashMap<>(data);
+        }
+    }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -32,7 +42,6 @@ public class OrderPrintService extends Service {
             startForeground(11, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         else startForeground(11, n);
 
-        // First activation time prevents old test orders from printing on initial setup.
         SharedPreferences prefs = getSharedPreferences("printed_orders", MODE_PRIVATE);
         if (!prefs.contains("first_started_at"))
             prefs.edit().putLong("first_started_at", System.currentTimeMillis()).apply();
@@ -44,19 +53,51 @@ public class OrderPrintService extends Service {
                 if (error != null) updateNotification("Firebase જોડાણની ભૂલ: " + error.getMessage());
                 return;
             }
-            for (DocumentSnapshot doc : snap.getDocuments()) {
-                String status = doc.getString("status");
-                Timestamp created = doc.getTimestamp("createdAt");
-                if ("New Order".equalsIgnoreCase(status) && created != null
-                        && created.toDate().getTime() >= firstStartedAt && !isPrinted(doc.getId()))
-                    pending.put(doc.getId(), doc.getData());
+            synchronized (queueLock) {
+                for (DocumentSnapshot doc : snap.getDocuments()) {
+                    String status = doc.getString("status");
+                    Timestamp created = doc.getTimestamp("createdAt");
+                    if (!"New Order".equalsIgnoreCase(status) || created == null
+                            || created.toDate().getTime() < firstStartedAt) continue;
+
+                    String id = doc.getId();
+                    if (isPrinted(id)) {
+                        removeFromQueue(id);
+                        continue;
+                    }
+                    String printStatus = doc.getString("printStatus");
+                    if ("Printed".equalsIgnoreCase(printStatus)) {
+                        getSharedPreferences("printed_orders", MODE_PRIVATE).edit().putBoolean(id, true).apply();
+                        removeFromQueue(id);
+                        continue;
+                    }
+                    Number tokenValue = doc.get("tokenNumber") instanceof Number
+                            ? (Number) doc.get("tokenNumber") : null;
+                    if (tokenValue == null) {
+                        updateNotification("Token નંબર વગરનો ઓર્ડર કતારમાં અટક્યો છે");
+                        continue;
+                    }
+                    if (printStatus == null || "Pending".equalsIgnoreCase(printStatus)
+                            || "Failed".equalsIgnoreCase(printStatus)
+                            || "Printing".equalsIgnoreCase(printStatus)) {
+                        pending.put(tokenValue.intValue(), new PrintTask(id, doc.getData()));
+                    }
+                }
             }
-            attemptPending();
+            processNext();
         });
         retry = new Runnable() {
-            @Override public void run() { attemptPending(); handler.postDelayed(this, 20000); }
+            @Override public void run() {
+                processNext();
+                handler.postDelayed(this, 20000);
+            }
         };
         handler.postDelayed(retry, 20000);
+    }
+
+    private void removeFromQueue(String id) {
+        Iterator<Map.Entry<Integer, PrintTask>> it = pending.entrySet().iterator();
+        while (it.hasNext()) if (it.next().getValue().id.equals(id)) it.remove();
     }
 
     private void createChannel() {
@@ -70,34 +111,49 @@ public class OrderPrintService extends Service {
         return getSharedPreferences("printed_orders", MODE_PRIVATE).getBoolean(id, false);
     }
 
-    private void attemptPending() {
-        for (String id : new ArrayList<>(pending.keySet())) {
-            if (!printing.add(id)) continue;
-            Map<String,Object> data = pending.get(id);
-            worker.execute(() -> {
-                try {
-                    String address = getSharedPreferences("cafe_print", MODE_PRIVATE).getString("printer_address", null);
-                    if (address == null) return;
-                    ReceiptPrinter.print(this, address, id, data);
-                    // Save locally first so a Firestore listener update cannot enqueue this order again.
-                    getSharedPreferences("printed_orders", MODE_PRIVATE).edit().putBoolean(id, true).apply();
-                    pending.remove(id);
-                    Map<String, Object> printUpdate = new HashMap<>();
-                    printUpdate.put("printStatus", "Printed");
-                    printUpdate.put("printedAt", FieldValue.serverTimestamp());
-                    printUpdate.put("printError", FieldValue.delete());
-                    db.collection("orders").document(id).update(printUpdate);
-                    handler.post(() -> updateNotification("ઓર્ડર " + id.substring(0, Math.min(8, id.length())).toUpperCase() + " પ્રિન્ટ થયો"));
-                } catch (Exception e) {
-                    String message = e.getMessage() == null ? "Unknown print error" : e.getMessage();
-                    Map<String, Object> failureUpdate = new HashMap<>();
-                    failureUpdate.put("printStatus", "Failed");
-                    failureUpdate.put("printError", message);
-                    db.collection("orders").document(id).update(failureUpdate);
-                    handler.post(() -> updateNotification("પ્રિન્ટ બાકી છે: " + message));
-                } finally { printing.remove(id); }
-            });
+    private void processNext() {
+        final PrintTask task;
+        synchronized (queueLock) {
+            if (processing || pending.isEmpty()) return;
+            processing = true;
+            task = pending.firstEntry().getValue();
         }
+        worker.execute(() -> {
+            boolean success = false;
+            String message = "";
+            try {
+                String address = getSharedPreferences("cafe_print", MODE_PRIVATE).getString("printer_address", null);
+                if (address == null) throw new Exception("Bluetooth પ્રિન્ટર પસંદ કરેલું નથી");
+                ReceiptPrinter.print(this, address, task.id, task.data);
+                getSharedPreferences("printed_orders", MODE_PRIVATE).edit().putBoolean(task.id, true).apply();
+                Map<String, Object> printUpdate = new HashMap<>();
+                printUpdate.put("printStatus", "Printed");
+                printUpdate.put("printedAt", FieldValue.serverTimestamp());
+                printUpdate.put("printError", FieldValue.delete());
+                db.collection("orders").document(task.id).update(printUpdate);
+                synchronized (queueLock) { removeFromQueue(task.id); }
+                success = true;
+            } catch (Exception e) {
+                message = e.getMessage() == null ? "Unknown print error" : e.getMessage();
+                Map<String, Object> failureUpdate = new HashMap<>();
+                failureUpdate.put("printStatus", "Failed");
+                failureUpdate.put("printError", message);
+                db.collection("orders").document(task.id).update(failureUpdate);
+            } finally {
+                synchronized (queueLock) { processing = false; }
+                final boolean printed = success;
+                final String detail = message;
+                handler.post(() -> {
+                    if (printed) {
+                        updateNotification("ઓર્ડર #" + task.data.get("tokenNumber") + " પ્રિન્ટ થયો");
+                        processNext();
+                    } else {
+                        updateNotification("ઓર્ડર #" + task.data.get("tokenNumber") + " બાકી છે: " + detail);
+                        handler.postDelayed(this::processNext, 20000);
+                    }
+                });
+            }
+        });
     }
 
     private void updateNotification(String message) {
