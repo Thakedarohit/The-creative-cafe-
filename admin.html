@@ -339,12 +339,18 @@ async function printPendingOrder(orderDoc) {
 async function startAutoPrint() {
   if (autoPrintStarted || autoPrintStarting) return;
   autoPrintStarting = true;
-  $("printStatus").textContent = "Cleanter સાથે આપમેળે જોડાઈ રહ્યું છે...";
+  $("startAutoPrintBtn").disabled = true;
+  $("printStatus").textContent = "Cleanter સાથે જોડાઈ રહ્યું છે. Chrome પરવાનગી પૂછે તો Allow દબાવો...";
   try {
+    // IMPORTANT: the first localhost request must happen inside this button tap.
+    // Chrome's Local Network Access permission is not prompted from page-load requests.
     const healthResponse = await fetch("http://localhost:9100/health");
     if (!healthResponse.ok) throw new Error("Cleanter server મળ્યો નથી.");
     const health = await healthResponse.json();
     if (health.status !== "ok") throw new Error("Cleanter તૈયાર નથી.");
+    if (health.printer && health.printer.connected === false) {
+      throw new Error("Cleanter ચાલુ છે, પરંતુ પ્રિન્ટર Connected નથી.");
+    }
     autoPrintStarted = true;
     const pendingQuery = query(collection(db, "orders"), where("printStatus", "==", "Pending"));
     stopPendingOrders = onSnapshot(pendingQuery, snapshot => {
@@ -362,25 +368,52 @@ async function startAutoPrint() {
     $("startAutoPrintBtn").disabled = true;
   } catch (error) {
     autoPrintStarting = false;
-    $("printStatus").textContent = "ઓટો પ્રિન્ટ આપમેળે શરૂ ન થયું: " + (error.message || error) + ". Cleanter ચાલુ રાખો; જરૂર પડે તો નીચેનું બટન દબાવો.";
-    $("startAutoPrintBtn").textContent = "ફરી પ્રયાસ કરો";
     $("startAutoPrintBtn").disabled = false;
+    $("startAutoPrintBtn").textContent = "ફરી પ્રયાસ કરો";
+    let permissionState = "unknown";
+    try {
+      const permission = await navigator.permissions.query({name:"local-network-access"});
+      permissionState = permission.state;
+    } catch (_) {}
+    if (permissionState === "denied") {
+      $("printStatus").textContent = "Chrome એ આ સાઇટને ફોનની લોકલ સર્વિસ સુધી પહોંચવાની પરવાનગી બંધ કરી છે. Chrome માં સાઇટના નામની બાજુનું ⓘ ખોલો → Permissions → Apps on device ને Allow કરો. ન દેખાય તો Reset permissions કરો; પછી આ બટન ફરી દબાવો.";
+    } else {
+      $("printStatus").textContent = "કનેક્શન નિષ્ફળ: " + (error.message || error) + ". જો Chrome પરવાનગી ન પૂછે તો સાઇટના નામની બાજુનું ⓘ → Permissions → Apps on device → Allow અથવા Reset permissions કરો. પછી આ બટન ફરી દબાવો.";
+    }
   }
 }
 $("startAutoPrintBtn").addEventListener("click", startAutoPrint);
+
+async function resumeAutoPrintIfPermissionGranted() {
+  // Do not probe localhost on page load while permission is still prompt.
+  // Once the cashier has granted it from the button, auto-resume on later visits.
+  try {
+    const permission = await navigator.permissions.query({name:"local-network-access"});
+    if (permission.state === "granted") {
+      startAutoPrint();
+    } else if (permission.state === "denied") {
+      $("printStatus").textContent = "Chrome પર Cleanter કનેક્શનની પરવાનગી બંધ છે. સાઇટના નામની બાજુનું ⓘ → Permissions → Apps on device → Allow અથવા Reset permissions કરો; પછી ઓટો પ્રિન્ટ ચાલુ કરો.";
+    } else {
+      $("printStatus").textContent = "ઓટો પ્રિન્ટ ચાલુ કરવા માટે નીચેનું બટન એકવાર દબાવો. Chrome પરવાનગી પૂછે તો Allow પસંદ કરો.";
+    }
+  } catch (_) {
+    $("printStatus").textContent = "ઓટો પ્રિન્ટ ચાલુ કરવા માટે નીચેનું બટન દબાવો. Chrome પરવાનગી પૂછે તો Allow પસંદ કરો.";
+  }
+}
 
 onAuthStateChanged(auth, user => {
   ordersCard.classList.toggle("hidden", !user);
   if (user) {
     loadOrders();
-    startAutoPrint();
+    resumeAutoPrintIfPermissionGranted();
   } else {
     if (stopPendingOrders) stopPendingOrders();
     stopPendingOrders = null;
     autoPrintStarted = false;
     autoPrintStarting = false;
     $("startAutoPrintBtn").disabled = false;
-    $("startAutoPrintBtn").textContent = "ઓટો પ્રિન્ટ આપમેળે શરૂ કરો";
+    $("startAutoPrintBtn").textContent = "ઓટો પ્રિન્ટ ચાલુ કરો";
+    $("printStatus").textContent = "Admin login થયા પછી ઓટો પ્રિન્ટ ચાલુ કરો.";
   }
 });
 </script>
