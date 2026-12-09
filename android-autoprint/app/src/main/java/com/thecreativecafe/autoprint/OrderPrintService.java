@@ -20,6 +20,7 @@ public class OrderPrintService extends Service {
     private final TreeMap<Integer, PrintTask> pending = new TreeMap<>();
     private boolean processing = false;
     private Runnable retry;
+    private PowerManager.WakeLock wakeLock;
 
     private static class PrintTask {
         final String id;
@@ -32,6 +33,10 @@ public class OrderPrintService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TheCreativeCafe:AutoPrint");
+        wakeLock.setReferenceCounted(false);
+        wakeLock.acquire();
         createChannel();
         Notification n = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
@@ -169,6 +174,7 @@ public class OrderPrintService extends Service {
         if (listener != null) listener.remove();
         if (retry != null) handler.removeCallbacks(retry);
         worker.shutdownNow();
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }
     @Override public android.os.IBinder onBind(Intent intent) { return null; }
