@@ -48,6 +48,8 @@
     <div id="adminStatus" class="status">મેનૂ લોડ થઈ રહ્યું છે…</div>
   </section>
 
+  <section class="card hidden" id="categoriesCard"><h2>Customer Menu Categories</h2><p>દરેક કેટેગરીને ON/OFF કરીને Customer Menu માં દેખાડો અથવા છુપાવો.</p><div id="categoriesList">કેટેગરી લોડ થઈ રહી છે...</div></section>
+
   <section class="card hidden" id="itemsCard">
     <h2>હાલનું મેનૂ</h2><div id="itemsList"></div>
   </section>
@@ -64,7 +66,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
-  import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, onSnapshot, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, setDoc, onSnapshot, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyAkCeioTxKKnFPVHUfRXcCQmH88SwyB9jE",
@@ -80,8 +82,9 @@
   const auth = getAuth(app);
   const db = getFirestore(app);
   const $ = id => document.getElementById(id);
-  const loginCard = $("loginCard"), adminCard = $("adminCard"), itemsCard = $("itemsCard");
+  const loginCard = $("loginCard"), adminCard = $("adminCard"), itemsCard = $("itemsCard"), categoriesCard = $("categoriesCard");
   const itemCollection = collection(db, "menuItems");
+  const categoryCollection = collection(db, "menuCategories");
 
   $("loginBtn").addEventListener("click", async () => {
     $("loginStatus").textContent = "Login થઈ રહ્યું છે…";
@@ -98,7 +101,8 @@
     loginCard.classList.toggle("hidden", !!user);
     adminCard.classList.toggle("hidden", !user);
     itemsCard.classList.toggle("hidden", !user);
-    if (user) loadItems();
+    categoriesCard.classList.toggle("hidden", !user);
+    if (user) { loadItems(); loadCategories(); }
   });
 
   function clearForm() {
@@ -123,11 +127,59 @@
       if (id) await updateDoc(doc(db, "menuItems", id), data);
       else await addDoc(itemCollection, data);
       $("adminStatus").textContent = "મેનૂ સાચવાઈ ગયું.";
-      clearForm(); await loadItems();
+      clearForm(); await loadItems(); await loadCategories();
     } catch (err) {
       $("adminStatus").textContent = "સાચવી શકાયું નથી: " + err.message;
     }
   });
+
+  async function loadCategories() {
+    const list = $("categoriesList");
+    list.textContent = "કેટેગરી લોડ થઈ રહી છે...";
+    try {
+      const [itemsSnap, statesSnap] = await Promise.all([getDocs(itemCollection), getDocs(categoryCollection)]);
+      const names = [...new Set(itemsSnap.docs.map(d => String(d.data().Category || "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+      const states = {};
+      statesSnap.forEach(d => { const data = d.data(); states[data.name || decodeURIComponent(d.id)] = data.enabled !== false; });
+      list.replaceChildren();
+      if (!names.length) { list.textContent = "હજુ કોઈ કેટેગરી નથી."; return; }
+      names.forEach(name => {
+        const enabled = states[name] !== false;
+        const row = document.createElement("div");
+        row.className = "item";
+        row.style.display = "flex";
+        row.style.justifyContent = "space-between";
+        row.style.alignItems = "center";
+        row.style.gap = "12px";
+        const title = document.createElement("strong");
+        title.textContent = name;
+        const toggle = document.createElement("button");
+        toggle.className = enabled ? "" : "secondary";
+        toggle.textContent = enabled ? "ON" : "OFF";
+        toggle.style.minWidth = "76px";
+        toggle.style.background = enabled ? "#287a45" : "#8d3029";
+        toggle.style.color = "#fff";
+        toggle.setAttribute("aria-label", name + " " + (enabled ? "ON" : "OFF"));
+        toggle.addEventListener("click", async () => {
+          toggle.disabled = true;
+          try {
+            await setDoc(doc(db, "menuCategories", encodeURIComponent(name)), {
+              name, enabled: !enabled, updatedAt: new Date()
+            }, { merge: true });
+            await loadCategories();
+            $("adminStatus").textContent = name + " કેટેગરી " + (!enabled ? "ON" : "OFF") + " થઈ.";
+          } catch (err) {
+            toggle.disabled = false;
+            $("adminStatus").textContent = "Category બદલાઈ નથી: " + err.message;
+          }
+        });
+        row.append(title, toggle);
+        list.append(row);
+      });
+    } catch (err) {
+      list.textContent = "કેટેગરી લોડ થઈ નથી: " + err.message;
+    }
+  }
 
   async function loadItems() {
     $("adminStatus").textContent = "મેનૂ લોડ થઈ રહ્યું છે…";
@@ -154,7 +206,7 @@
         const del = document.createElement("button"); del.className = "danger"; del.textContent = "Delete";
         del.addEventListener("click", async () => {
           if (!confirm("આ આઇટમ ડિલીટ કરવી છે?")) return;
-          try { await deleteDoc(doc(db, "menuItems", snapDoc.id)); await loadItems(); }
+          try { await deleteDoc(doc(db, "menuItems", snapDoc.id)); await loadItems(); await loadCategories(); }
           catch(err) { $("adminStatus").textContent = "Delete થયું નથી: " + err.message; }
         });
         box.append(title, detail, edit, del); $("itemsList").append(box);
