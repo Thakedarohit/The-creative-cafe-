@@ -67,12 +67,12 @@ main{padding:12px;max-width:820px}
 import {initializeApp} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
 import {getFirestore,collection,onSnapshot,doc,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyAkCeioTxKKnFPVHUfRXcCQmH88SwyB9jE",authDomain:"the-creativit-cafe-manu.firebaseapp.com",projectId:"the-creativit-cafe-manu",storageBucket:"the-creativit-cafe-manu.firebasestorage.app",messagingSenderId:"806496134143",appId:"1:806496134143:web:750eaea05f4565d7bb3dca",measurementId:"G-M7H7506ZHE"};
-const app=initializeApp(firebaseConfig),db=getFirestore(app),menu=document.getElementById("menu"),categoryNav=document.getElementById("categoryNav"),cart=document.getElementById("cart"),quantities={},products={};let busy=false;
+const app=initializeApp(firebaseConfig),db=getFirestore(app),menu=document.getElementById("menu"),categoryNav=document.getElementById("categoryNav"),cart=document.getElementById("cart"),quantities={},products={};let busy=false,latestMenuSnapshot=null,categoryEnabled={};
 function hasSizes(p){return p.PriceSmall!==undefined&&p.PriceLarge!==undefined&&Number.isFinite(Number(p.PriceSmall))&&Number.isFinite(Number(p.PriceLarge))}
 function itemPrice(p,size){return hasSizes(p)?Number(size==="Large"?p.PriceLarge:p.PriceSmall):Number(p.Price)}
 function renderCart(){cart.innerHTML="";let total=0,count=0;Object.keys(quantities).forEach(key=>{const q=quantities[key],parts=key.split("::"),id=parts[0],size=parts[1]||"";if(q<=0||!products[id])return;const p=products[id],price=itemPrice(p,size);total+=price*q;count+=q;const row=document.createElement("div");row.className="line";row.textContent=(p.Name||"")+(size?" ("+size+")":"")+" × "+q+" = ₹"+(price*q);cart.append(row)});if(count===0)cart.textContent="હજુ કોઈ વસ્તુ પસંદ કરી નથી.";document.getElementById("total").textContent="₹"+total;return{total,count}}
 function changeQty(id,change,size){const key=id+"::"+(size||"");quantities[key]=Math.max(0,(quantities[key]||0)+change);renderCart()}
-onSnapshot(collection(db,"menuItems"),snapshot=>{
+function renderMenu(snapshot){
   menu.innerHTML="";
   categoryNav.innerHTML="";
   Object.keys(products).forEach(k=>delete products[k]);
@@ -80,8 +80,9 @@ onSnapshot(collection(db,"menuItems"),snapshot=>{
   snapshot.docs.forEach(itemDoc=>{
     const p={id:itemDoc.id,...itemDoc.data()};
     if(p.Available===false)return;
-    products[p.id]=p;
     const cat=p.Category||"Menu";
+    if(categoryEnabled[cat]===false)return;
+    products[p.id]=p;
     if(!groups[cat])groups[cat]=[];
     groups[cat].push(p);
   });
@@ -164,9 +165,21 @@ onSnapshot(collection(db,"menuItems"),snapshot=>{
     menu.append(section);
   });
   renderCart();
+}
+onSnapshot(collection(db,"menuItems"),snapshot=>{
+  latestMenuSnapshot=snapshot;
+  renderMenu(snapshot);
 },error=>{
   menu.textContent="મેનૂ લોડ થયું નથી. Firebase Rules તપાસો.";
   console.error(error);
+});
+onSnapshot(collection(db,"menuCategories"),snapshot=>{
+  categoryEnabled={};
+  snapshot.docs.forEach(categoryDoc=>{
+    const data=categoryDoc.data();
+    categoryEnabled[data.name||decodeURIComponent(categoryDoc.id)]=data.enabled!==false;
+  });
+  if(latestMenuSnapshot)renderMenu(latestMenuSnapshot);
 });
 document.getElementById("placeOrder").onclick=async()=>{if(busy)return;const name=document.getElementById("customerName").value.trim(),phone=document.getElementById("mobile").value.replace(/\D/g,""),{total,count}=renderCart(),message=document.getElementById("message");if(!count){message.textContent="પહેલા વસ્તુ પસંદ કરો.";return}if(!name){message.textContent="નામ લખો.";return}if(!/^\d{10}$/.test(phone)){message.textContent="યોગ્ય 10 અંકનો મોબાઇલ નંબર લખો.";return}const items=Object.keys(quantities).filter(key=>quantities[key]>0&&products[key.split("::")[0]]).map(key=>{const parts=key.split("::"),id=parts[0],size=parts[1]||"",p=products[id],price=itemPrice(p,size);return{menuItemId:id,name:p.Name,category:p.Category||"",...(size?{size}:{}),price,quantity:quantities[key],lineTotal:price*quantities[key]}});busy=true;const btn=document.getElementById("placeOrder");btn.disabled=true;message.textContent="ઓર્ડર સાચવાઈ રહ્યો છે...";try{const ref=doc(collection(db,"orders")),counterRef=doc(db,"settings","orderCounter");const tokenNumber=await runTransaction(db,async transaction=>{const counterSnap=await transaction.get(counterRef),nextNumber=(counterSnap.exists()?Number(counterSnap.data().lastNumber)||0:0)+1;transaction.set(counterRef,{lastNumber:nextNumber},{merge:true});transaction.set(ref,{tokenNumber:nextNumber,customerName:name,mobile:phone,items,total,status:"New Order",printStatus:"Pending",createdAt:serverTimestamp()});return nextNumber});const details=items.map(x=>x.name+(x.size?" ("+x.size+")":"")+" × "+x.quantity+" = ₹"+x.lineTotal).join("\\n"),text="THE CREATIVE CAFE ☕"+"\\nટોકન #"+tokenNumber+"\\nનામ: "+name+"\\nમોબાઇલ: "+phone+"\\n"+details+"\\nકુલ બિલ: ₹"+total;window.location.href="https://wa.me/917202927420?text="+encodeURIComponent(text)}catch(error){message.textContent="ઓર્ડર સાચવાયો નથી: "+error.message;console.error(error)}finally{busy=false;btn.disabled=false}};
 </script>
