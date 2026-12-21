@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Creative Cafe | Smart Owner</title>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#171717;--gold:#d6ad5c;--muted:#b8ad98;--line:#594523;--green:#269b5b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:Arial,sans-serif}
+header{padding:20px 16px;background:linear-gradient(120deg,#241a0b,#080808);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:4}
+.wrap{max-width:1050px;margin:auto;padding:16px}h1{margin:0;color:var(--gold);font-size:23px}header p{margin:6px 0 0;color:var(--muted);font-size:13px}
+nav{display:flex;gap:8px;overflow:auto;padding:12px 0;position:sticky;top:77px;background:var(--bg);z-index:3}
+nav button,.btn{border:1px solid var(--line);border-radius:9px;background:#211b10;color:var(--gold);padding:10px 13px;font-weight:bold;white-space:nowrap}
+button.primary{background:var(--gold);color:#171108;border:0}button.danger{background:#742c27;color:#fff;border:0}
+button:disabled{opacity:.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+h2{font-size:18px;color:var(--gold);margin:0 0 12px}h3{font-size:15px;color:var(--gold);margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.metric{background:#211b10;border:1px solid var(--line);border-radius:11px;padding:13px;min-height:86px}
+.metric small{display:block;color:var(--muted);margin-bottom:9px}.metric strong{font-size:22px;color:var(--gold)}
+label{display:block;color:#e8d7b2;font-size:13px;margin:11px 0 5px}
+input,select,textarea{width:100%;padding:11px;border-radius:8px;border:1px solid #68532e;background:#0f0f0f;color:#fff;font:inherit}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.muted{color:var(--muted);font-size:13px;line-height:1.5}.hidden{display:none!important}.item{padding:12px 0;border-top:1px solid #3b3223}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#292215;color:var(--gold);font-size:12px}
+.section{display:none}.section.active{display:block}.status{padding:10px;background:#211b10;border-radius:8px;color:var(--muted);white-space:pre-wrap;margin-top:10px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:1fr}nav{top:76px}.wrap{padding:12px}.metric strong{font-size:19px}}
+</style>
+</head>
+<body>
+<header><div class="wrap" style="padding:0"><h1>☕ THE CREATIVE CAFE</h1><p>Smart Owner Dashboard · Stock module excluded</p></div></header>
+<main class="wrap">
+<section class="card" id="login">
+<h2>Owner Login</h2>
+<label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Admin email">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<div class="actions"><button class="primary" id="loginBtn">Login</button></div><div class="status" id="loginStatus">જૂના Admin Panel વાળું જ Firebase Login વાપરો.</div>
+</section>
+<div id="app" class="hidden">
+<div class="actions" style="justify-content:space-between"><span class="pill">OWNER ACCESS</span><button id="logoutBtn">Logout</button></div>
+<nav>
+<button data-tab="dashboard">Dashboard</button><button data-tab="customers">Customers</button><button data-tab="expenses">Expenses</button><button data-tab="offers">Smart Offers</button><button data-tab="marketing">Marketing</button>
+</nav>
+<section class="section active" id="dashboard">
+<div class="card"><h2>Sales Overview</h2><div class="grid">
+<div class="metric"><small>આજનું વેચાણ</small><strong id="todaySales">₹0</strong></div>
+<div class="metric"><small>આજના ઓર્ડર</small><strong id="todayOrders">0</strong></div>
+<div class="metric"><small>આ મહિનાનું વેચાણ</small><strong id="monthSales">₹0</strong></div>
+<div class="metric"><small>કુલ ગ્રાહકો</small><strong id="customerCount">0</strong></div>
+</div><p class="muted" id="reportNote">ઓર્ડર રિપોર્ટ લોડ થઈ રહ્યો છે...</p><div id="salesBreakdown"></div></div>
+<div class="card"><h2>Recent Orders</h2><div id="recentOrders" class="muted">લોડ થઈ રહ્યું છે...</div></div>
+</section>
+<section class="section" id="customers">
+<div class="card"><h2>Customer Directory</h2><input id="customerSearch" placeholder="નામ અથવા મોબાઇલથી શોધો"><div id="customerList" class="muted">ગ્રાહકો લોડ થઈ રહ્યા છે...</div></div>
+<div class="card"><h2>Customer History</h2><div id="customerHistory" class="muted">ગ્રાહક પસંદ કરો.</div></div>
+</section>
+<section class="section" id="expenses">
+<div class="card"><h2>રોજનો ખર્ચ ઉમેરો</h2>
+<div class="row"><div><label>ખર્ચનું નામ</label><input id="expenseName" placeholder="દૂધ, કપ, ટ્રાવેલ..."></div><div><label>રકમ (₹)</label><input id="expenseAmount" type="number" min="0.01" step="0.01" placeholder="0"></div></div>
+<label>તારીખ</label><input id="expenseDate" type="date"><label>નોંધ (વૈકલ્પિક)</label><input id="expenseNote" placeholder="વધારાની માહિતી">
+<div class="actions"><button class="primary" id="saveExpense">ખર્ચ સેવ કરો</button></div><div id="expenseStatus" class="status"></div></div>
+<div class="card"><h2>ખર્ચનો રિપોર્ટ</h2><div id="expenseList" class="muted">ખર્ચ લોડ થઈ રહ્યા છે...</div><p class="muted" id="expenseTotal"></p></div>
+</section>
+<section class="section" id="offers">
+<div class="card"><h2>Smart Offer બનાવો</h2>
+<label>ઓફરનું નામ</label><input id="offerTitle" placeholder="Any Hot Coffee @ ₹99">
+<div class="row"><div><label>કેટેગરી</label><select id="offerCategory"><option value="">કેટેગરી પસંદ કરો</option></select></div><div><label>ઓફર કિંમત (₹)</label><input id="offerPrice" type="number" min="0" step="0.01" placeholder="99"></div></div>
+<label>ઓફર લાગુ પડતી વસ્તુઓ</label><div id="offerItems" class="muted">મેનૂ લોડ થઈ રહ્યું છે...</div>
+<label>ઓફર બહાર રાખવાની વસ્તુઓ</label><div id="excludeItems" class="muted">મેનૂ લોડ થઈ રહ્યું છે...</div>
+<div class="row"><div><label>શરૂઆત</label><input id="offerStart" type="datetime-local"></div><div><label>સમાપ્તિ</label><input id="offerEnd" type="datetime-local"></div></div>
+<div class="actions"><button class="primary" id="saveOffer">ઓફર સેવ કરો</button></div><div id="offerStatus" class="status">ઓફર આ પેજમાં સેવ થશે. Customer QR Menu સાથે જોડવાનું આગળના તબક્કામાં થશે.</div></div>
+<div class="card"><h2>Saved Offers</h2><div id="offerList" class="muted">ઓફર લોડ થઈ રહી છે...</div></div>
+</section>
+<section class="section" id="marketing">
+<div class="card"><h2>WhatsApp Marketing</h2><p class="muted">ગ્રાહક પસંદ કરો અને મેસેજ તૈયાર કરો. WhatsApp ખુલશે; મોકલતા પહેલાં તમે મેસેજ ચકાસી Send દબાવશો.</p>
+<label>ગ્રાહક</label><select id="marketingCustomer"><option value="">ગ્રાહક પસંદ કરો</option></select>
+<label>મેસેજ</label><textarea id="marketingMessage" placeholder="નમસ્તે! The Creative Cafe માં આજે ખાસ ઓફર છે..."></textarea>
+<label>ફોટો / વીડિયો (ફોનમાંથી પસંદ કરો)</label><input id="marketingMedia" type="file" accept="image/*,video/*">
+<div class="actions"><button class="primary" id="openWhatsApp">WhatsApp માં મેસેજ ખોલો</button><button id="shareMedia">ફોટો / વીડિયો શેર કરો</button></div>
+<div class="status" id="marketingStatus">ગ્રાહકની સંમતિ ધરાવતા ગ્રાહકોને જ પ્રમોશનલ મેસેજ મોકલો. Bulk auto-send માટે અધિકૃત WhatsApp Business Platform કનેક્શન જરૂરી છે.</div></div>
+</section>
+</div>
+</main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js";
+import{getFirestore,collection,getDocs,addDoc,updateDoc,deleteDoc,doc,serverTimestamp}from"https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js";
+const firebaseConfig={apiKey:"AIzaSyAkCeioTxKKnFPVHUfRXcCQmH88SwyB9jE",authDomain:"the-creativit-cafe-manu.firebaseapp.com",projectId:"the-creativit-cafe-manu",storageBucket:"the-creativit-cafe-manu.firebasestorage.app",messagingSenderId:"806496134143",appId:"1:806496134143:web:750eaea05f4565d7bb3dca",measurementId:"G-M7H7506ZHE"};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),$=id=>document.getElementById(id);
+let orders=[],customers=[],menuItems=[],expenses=[],offers=[],selectedCustomer=null;
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2});
+const dateOf=o=>o.createdAt?.toDate?o.createdAt.toDate():o.createdAt?.seconds?new Date(o.createdAt.seconds*1000):null;
+$("loginBtn").onclick=async()=>{ $("loginStatus").textContent="Login થઈ રહ્યું છે...";try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);$("loginStatus").textContent="Login સફળ."}catch(e){$("loginStatus").textContent="Login નિષ્ફળ: "+e.message}};
+$("logoutBtn").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,async user=>{ $("login").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user)await loadAll()});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));$(""+b.dataset.tab).classList.add("active");});
+async function loadAll(){try{
+ const [o,m,e,f]=await Promise.all([getDocs(collection(db,"orders")),getDocs(collection(db,"menuItems")),getDocs(collection(db,"expenses")),getDocs(collection(db,"offers"))]);
+ orders=o.docs.map(d=>({id:d.id,...d.data()}));menuItems=m.docs.map(d=>({id:d.id,...d.data()}));expenses=e.docs.map(d=>({id:d.id,...d.data()}));offers=f.docs.map(d=>({id:d.id,...d.data()}));
+ buildCustomers();renderDashboard();renderExpenses();renderOffers();renderOfferChoices();renderMarketingCustomers();
+}catch(err){$("reportNote").textContent="ડેટા લોડ ન થયો: "+err.message+" — Firestore Rules તપાસવાની જરૂર હોઈ શકે છે."}}
+function buildCustomers(){const map=new Map();orders.forEach(o=>{const phone=String(o.mobile||"").replace(/\D/g,"");if(!phone)return;const old=map.get(phone)||{phone,name:o.customerName||"ગ્રાહક",orders:[],total:0};old.orders.push(o);old.total+=Number(o.total||0);if(!old.name&&o.customerName)old.name=o.customerName;map.set(phone,old)});customers=[...map.values()].sort((a,b)=>b.orders.length-a.orders.length);$("customerCount").textContent=customers.length;renderCustomers()}
+function renderDashboard(){const now=new Date(),today=orders.filter(o=>{const d=dateOf(o);return d&&d.toDateString()===now.toDateString()}),month=orders.filter(o=>{const d=dateOf(o);return d&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()});$("todaySales").textContent=money(today.reduce((s,o)=>s+Number(o.total||0),0));$("todayOrders").textContent=today.length;$("monthSales").textContent=money(month.reduce((s,o)=>s+Number(o.total||0),0));$("reportNote").textContent="રિપોર્ટમાં હાલના orders collection ના ઓર્ડર સામેલ છે. પેમેન્ટ પ્રકાર અને ખર્ચ બાદનો સાચો નફો આગળના તબક્કામાં જોડાશે.";
+$("recentOrders").replaceChildren();orders.slice().sort((a,b)=>(dateOf(b)?.getTime()||0)-(dateOf(a)?.getTime()||0)).slice(0,10).forEach(o=>{const d=document.createElement("div");d.className="item";d.textContent="ટોકન #"+(o.tokenNumber??"—")+" · "+(o.customerName||"")+" · "+money(o.total)+" · "+(dateOf(o)?.toLocaleString("en-IN")||"તારીખ નથી");$("recentOrders").append(d)})}
+function renderCustomers(){const q=$("customerSearch").value.trim().toLowerCase(),list=$("customerList");list.replaceChildren();customers.filter(c=>c.name.toLowerCase().includes(q)||c.phone.includes(q)).forEach(c=>{const b=document.createElement("button");b.className="btn";b.style.display="block";b.style.width="100%";b.style.textAlign="left";b.style.margin="7px 0";b.textContent=c.name+" · "+c.phone+" · "+c.orders.length+" ઓર્ડર · "+money(c.total);b.onclick=()=>showCustomer(c);list.append(b)});if(!list.children.length)list.textContent="ગ્રાહક મળ્યો નથી."}
+function showCustomer(c){selectedCustomer=c;$("customerHistory").replaceChildren();const h=document.createElement("div");h.className="item";h.textContent=c.name+" · "+c.phone+" · કુલ "+c.orders.length+" ઓર્ડર · "+money(c.total);$("customerHistory").append(h);c.orders.slice().sort((a,b)=>(dateOf(b)?.getTime()||0)-(dateOf(a)?.getTime()||0)).forEach(o=>{const x=document.createElement("div");x.className="item";x.textContent="ટોકન #"+(o.tokenNumber??"—")+" · "+money(o.total)+" · "+(dateOf(o)?.toLocaleString("en-IN")||"");$("customerHistory").append(x)});$("marketingCustomer").value=c.phone}
+$("customerSearch").addEventListener("input",renderCustomers);
+function renderExpenses(){const list=$("expenseList");list.replaceChildren();expenses.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).forEach(e=>{const x=document.createElement("div");x.className="item";x.textContent=(e.name||"ખર્ચ")+" · "+money(e.amount)+" · "+(e.date||"");list.append(x)});$("expenseTotal").textContent="કુલ નોંધાયેલ ખર્ચ: "+money(expenses.reduce((s,e)=>s+Number(e.amount||0),0))}
+$("expenseDate").value=new Date().toISOString().slice(0,10);
+$("saveExpense").onclick=async()=>{const name=$("expenseName").value.trim(),amount=Number($("expenseAmount").value),date=$("expenseDate").value;if(!name||!Number.isFinite(amount)||amount<=0||!date){$("expenseStatus").textContent="ખર્ચનું નામ, યોગ્ય રકમ અને તારીખ લખો.";return}try{await addDoc(collection(db,"expenses"),{name,amount,date,note:$("expenseNote").value.trim(),createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});$("expenseName").value="";$("expenseAmount").value="";$("expenseNote").value="";$("expenseStatus").textContent="ખર્ચ સેવ થયો.";await loadAll()}catch(e){$("expenseStatus").textContent="ખર્ચ સેવ ન થયો: "+e.message}};
+function renderOfferChoices(){const cats=[...new Set(menuItems.map(i=>i.Category).filter(Boolean))].sort();cats.forEach(c=>{const op=document.createElement("option");op.value=c;op.textContent=c;$("offerCategory").append(op)});$("offerCategory").onchange=()=>{const cat=$("offerCategory").value,items=menuItems.filter(i=>i.Category===cat);for(const [id,arr] of [["offerItems",items],["excludeItems",items]]){const box=$(id);box.replaceChildren();arr.forEach(i=>{const label=document.createElement("label");label.style.display="flex";label.style.gap="8px";const input=document.createElement("input");input.type="checkbox";input.value=i.id;input.style.width="auto";input.style.margin="0";label.append(input,document.createTextNode(i.Name+" · "+money(i.Price)));box.append(label)})}}}
+$("saveOffer").onclick=async()=>{const title=$("offerTitle").value.trim(),category=$("offerCategory").value,price=Number($("offerPrice").value),start=$("offerStart").value,end=$("offerEnd").value,selected=[...$("offerItems").querySelectorAll("input:checked")].map(x=>x.value),excluded=[...$("excludeItems").querySelectorAll("input:checked")].map(x=>x.value);if(!title||!category||!Number.isFinite(price)||price<0||!start||!end||new Date(end)<=new Date(start)||!selected.length){$("offerStatus").textContent="ઓફરનું નામ, કેટેગરી, કિંમત, સમય અને ઓછામાં ઓછી એક વસ્તુ પસંદ કરો.";return}try{await addDoc(collection(db,"offers"),{title,category,price,itemIds:selected,excludedItemIds:excluded,startsAt:new Date(start),endsAt:new Date(end),active:true,createdAt:serverTimestamp(),createdBy:auth.currentUser.uid});$("offerTitle").value="";$("offerPrice").value="";$("offerStatus").textContent="ઓફર સેવ થઈ. હજી Customer QR Menu પર લાગુ નથી.";await loadAll()}catch(e){$("offerStatus").textContent="ઓફર સેવ ન થઈ: "+e.message}};
+function renderOffers(){const list=$("offerList");list.replaceChildren();offers.forEach(o=>{const box=document.createElement("div");box.className="item";const title=document.createElement("strong");title.textContent=o.title+" · "+money(o.price);const info=document.createElement("p");info.className="muted";info.textContent=(o.category||"")+" · "+(o.active?"ON":"OFF")+" · "+(o.itemIds?.length||0)+" વસ્તુઓ";const toggle=document.createElement("button");toggle.textContent=o.active?"OFF કરો":"ON કરો";toggle.onclick=async()=>{await updateDoc(doc(db,"offers",o.id),{active:!o.active});await loadAll()};const del=document.createElement("button");del.className="danger";del.textContent="Delete";del.onclick=async()=>{if(confirm("આ ઓફર કાઢવી છે?")){await deleteDoc(doc(db,"offers",o.id));await loadAll()}};box.append(title,info,toggle,del);list.append(box)});if(!offers.length)list.textContent="હજી કોઈ ઓફર નથી."}
+function renderMarketingCustomers(){customers.forEach(c=>{const o=document.createElement("option");o.value=c.phone;o.textContent=c.name+" · "+c.phone;$("marketingCustomer").append(o)})}
+$("openWhatsApp").onclick=()=>{const phone=$("marketingCustomer").value,msg=$("marketingMessage").value.trim();if(!phone||!msg){$("marketingStatus").textContent="ગ્રાહક અને મેસેજ પસંદ કરો.";return}window.open("https://wa.me/91"+phone+"?text="+encodeURIComponent(msg),"_blank","noopener");$("marketingStatus").textContent="WhatsApp ખૂલ્યું. મેસેજ ચકાસીને Send દબાવો."};
+$("shareMedia").onclick=async()=>{const file=$("marketingMedia").files[0];if(!file){$("marketingStatus").textContent="પહેલાં ફોટો અથવા વીડિયો પસંદ કરો.";return}if(!navigator.share||!navigator.canShare||!navigator.canShare({files:[file]})){$("marketingStatus").textContent="આ ફોન/બ્રાઉઝરમાં ફાઇલ શેરિંગ ઉપલબ્ધ નથી. ફોનના Share વિકલ્પથી WhatsApp પસંદ કરો.";return}try{await navigator.share({files:[file],title:"The Creative Cafe Offer",text:$("marketingMessage").value.trim()})}catch(e){$("marketingStatus").textContent=e.name==="AbortError"?"શેર રદ કર્યું.":"ફાઇલ શેર થઈ નથી: "+e.message}};
+</script>
+</body></html>
